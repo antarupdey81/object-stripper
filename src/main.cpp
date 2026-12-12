@@ -49,7 +49,7 @@ protected:
     size_t m_cursor = 0;
     size_t m_requestedDelete = 0;
 
-    static constexpr size_t BATCH_SIZE = 2500;
+    static constexpr size_t BATCH_SIZE = 10000;
 
     bool init(EditorUI* editorUI) {
         if (!Popup::init(280.f, 225.f)) {
