@@ -1,16 +1,16 @@
 {
-	"geode": "5.11.2",
+	"geode": "6.2.0",
 	"gd": {
 		"android": "*",
 		"win": "*",
 		"mac": "*",
 		"ios": "*"
 	},
-	"version": "v1.3.1",
+	"version": "v1.4.0",
 	"id": "antarupdey81.object-stripper",
 	"name": "Object Stripper",
 	"developer": "antarupdey81",
-	"description": "Enter a target object count in the editor pause menu and smoothly delete excess objects or decoration down to that exact number.",
+	"description": "Enter a target object count and customizable deletion chunk size in the editor pause menu to smoothly delete excess objects or decoration.",
 	"repository": "https://github.com/antarupdey81/object-stripper",
 	"dependencies": {
 		"geode.node-ids": ">=v1.0.0"
