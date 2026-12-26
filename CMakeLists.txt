@@ -10,7 +10,7 @@ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
 add_compile_options(-include type_traits -fexperimental-library)
 
-project(object-stripper VERSION 1.0.0)
+project(object-stripper VERSION 1.4.0)
 
 add_library(object-stripper SHARED
     src/main.cpp

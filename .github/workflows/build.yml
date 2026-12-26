@@ -43,7 +43,7 @@ jobs:
           geode profile switch default
           geode sdk install /home/runner/geode-sdk
           git -C /home/runner/geode-sdk fetch --tags
-          git -C /home/runner/geode-sdk checkout v5.11.2
+          git -C /home/runner/geode-sdk checkout v6.2.0
           export GEODE_SDK=/home/runner/geode-sdk
           geode sdk set-path /home/runner/geode-sdk
           geode sdk install-binaries -p android64

@@ -3,6 +3,7 @@
 #include <vector>
 #include <string>
 #include <algorithm>
+#include <stdexcept>
 
 using namespace geode::prelude;
 
@@ -35,8 +36,11 @@ static bool isGameplayObject(GameObject* obj) {
 
 class StripObjectsPopup : public geode::Popup {
 protected:
+    static constexpr size_t DEFAULT_BATCH_SIZE = 10000;
+
     EditorUI* m_editorUI = nullptr;
     TextInput* m_countInput = nullptr;
+    TextInput* m_batchSizeInput = nullptr;
     CCLabelBMFont* m_currentCountLabel = nullptr;
     CCLabelBMFont* m_statusLabel = nullptr;
     CCMenuItemToggler* m_decoOnlyToggle = nullptr;
@@ -48,11 +52,10 @@ protected:
     std::vector<Ref<GameObject>> m_queue;
     size_t m_cursor = 0;
     size_t m_requestedDelete = 0;
-
-    static constexpr size_t BATCH_SIZE = 10000;
+    size_t m_batchSize = DEFAULT_BATCH_SIZE;
 
     bool init(EditorUI* editorUI) {
-        if (!Popup::init(280.f, 225.f)) {
+        if (!Popup::init(280.f, 270.f)) {
             return false;
         }
 
@@ -69,19 +72,31 @@ protected:
             "goldFont.fnt"
         );
         m_currentCountLabel->setScale(0.55f);
-        m_currentCountLabel->setPosition({ m_size.width / 2.f, m_size.height - 50.f });
+        m_currentCountLabel->setPosition({ m_size.width / 2.f, m_size.height - 45.f });
         m_mainLayer->addChild(m_currentCountLabel);
 
         auto hintLabel = CCLabelBMFont::create("Target object count:", "bigFont.fnt");
         hintLabel->setScale(0.45f);
-        hintLabel->setPosition({ m_size.width / 2.f, m_size.height - 76.f });
+        hintLabel->setPosition({ m_size.width / 2.f, m_size.height - 74.f });
         m_mainLayer->addChild(hintLabel);
 
         m_countInput = TextInput::create(145.f, "e.g. 500", "bigFont.fnt");
         m_countInput->setFilter("0123456789");
         m_countInput->setMaxCharCount(7);
-        m_countInput->setPosition({ m_size.width / 2.f, m_size.height - 104.f });
+        m_countInput->setPosition({ m_size.width / 2.f, m_size.height - 96.f });
         m_mainLayer->addChild(m_countInput);
+
+        auto batchSizeLabel = CCLabelBMFont::create("Objects per chunk:", "bigFont.fnt");
+        batchSizeLabel->setScale(0.45f);
+        batchSizeLabel->setPosition({ m_size.width / 2.f, m_size.height - 127.f });
+        m_mainLayer->addChild(batchSizeLabel);
+
+        m_batchSizeInput = TextInput::create(145.f, "10000", "bigFont.fnt");
+        m_batchSizeInput->setFilter("0123456789");
+        m_batchSizeInput->setMaxCharCount(7);
+        m_batchSizeInput->setString(std::to_string(DEFAULT_BATCH_SIZE));
+        m_batchSizeInput->setPosition({ m_size.width / 2.f, m_size.height - 149.f });
+        m_mainLayer->addChild(m_batchSizeInput);
 
         // Strip Deco Only toggle row
         m_decoOnlyToggle = CCMenuItemToggler::createWithStandardSprites(
@@ -89,18 +104,18 @@ protected:
             menu_selector(StripObjectsPopup::onToggleDecoOnly),
             0.65f
         );
-        m_decoOnlyToggle->setPosition({ m_size.width / 2.f - 62.f, m_size.height - 138.f });
+        m_decoOnlyToggle->setPosition({ m_size.width / 2.f - 62.f, m_size.height - 184.f });
         m_buttonMenu->addChild(m_decoOnlyToggle);
 
         auto decoLabel = CCLabelBMFont::create("Strip Deco Only", "bigFont.fnt");
         decoLabel->setScale(0.42f);
         decoLabel->setAnchorPoint({ 0.f, 0.5f });
-        decoLabel->setPosition({ m_size.width / 2.f - 44.f, m_size.height - 138.f });
+        decoLabel->setPosition({ m_size.width / 2.f - 44.f, m_size.height - 184.f });
         m_mainLayer->addChild(decoLabel);
 
         m_statusLabel = CCLabelBMFont::create("", "chatFont.fnt");
         m_statusLabel->setScale(0.65f);
-        m_statusLabel->setPosition({ m_size.width / 2.f, 62.f });
+        m_statusLabel->setPosition({ m_size.width / 2.f, 56.f });
         m_statusLabel->setVisible(false);
         m_mainLayer->addChild(m_statusLabel);
 
@@ -136,10 +151,23 @@ protected:
             return;
         }
 
+        std::string batchSizeText = m_batchSizeInput->getString();
+        size_t batchSize = 0;
+        try {
+            batchSize = static_cast<size_t>(std::stoull(batchSizeText));
+        } catch (std::exception const&) {
+            FLAlertLayer::create("Invalid Input", "Chunk size must be a positive number.", "OK")->show();
+            return;
+        }
+        if (batchSize == 0) {
+            FLAlertLayer::create("Invalid Input", "Chunk size must be at least 1.", "OK")->show();
+            return;
+        }
+
         size_t targetCount = 0;
         try {
             targetCount = static_cast<size_t>(std::stoull(text));
-        } catch (...) {
+        } catch (std::exception const&) {
             FLAlertLayer::create("Invalid Input", "Number is too large or invalid.", "OK")->show();
             return;
         }
@@ -155,6 +183,7 @@ protected:
         }
 
         m_requestedDelete = totalObjects - targetCount;
+        m_batchSize = batchSize;
         m_queue.clear();
         m_queue.reserve(m_requestedDelete);
         m_cursor = 0;
@@ -188,6 +217,7 @@ protected:
         m_stripBtn->setEnabled(false);
         m_decoOnlyToggle->setEnabled(false);
         m_countInput->setEnabled(false);
+        m_batchSizeInput->setEnabled(false);
         if (m_closeBtn) m_closeBtn->setEnabled(false);
 
         if (m_editorUI) {
@@ -208,7 +238,7 @@ protected:
         }
 
         size_t totalToRemove = m_queue.size();
-        size_t endIdx = std::min(m_cursor + BATCH_SIZE, totalToRemove);
+        size_t endIdx = m_cursor + std::min(m_batchSize, totalToRemove - m_cursor);
 
         if (m_editorUI) {
             auto batchArray = CCArray::createWithCapacity(endIdx - m_cursor);
@@ -253,6 +283,7 @@ protected:
         m_queue.clear();
         m_queue.shrink_to_fit();
         m_isStripping = false;
+        m_batchSize = DEFAULT_BATCH_SIZE;
 
         if (m_editorUI) {
             m_editorUI->updateButtons();
