@@ -3,10 +3,7 @@ name: Build Geode Mod
 on:
   push:
   workflow_dispatch:
-  workflow_call:
-    secrets:
-      GITHUB_TOKEN:
-        required: true
+  workflow_call: {}
 
 jobs:
   build-android:
@@ -24,7 +21,7 @@ jobs:
 
       - name: Install Geode CLI
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           CLI_URL=$(gh release view --repo geode-sdk/cli --json assets --jq '.assets[] | select(.name | test("linux.*(x86_64|amd64).*\\.zip$")) | .url' | head -n 1)
           if [ -z "$CLI_URL" ]; then

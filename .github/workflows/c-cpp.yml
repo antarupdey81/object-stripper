@@ -7,5 +7,3 @@ on:
 jobs:
   build:
     uses: ./.github/workflows/build.yml
-    secrets:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
