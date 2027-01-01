@@ -2,10 +2,55 @@
 #include <Geode/modify/EditorPauseLayer.hpp>
 #include <vector>
 #include <string>
+#include <array>
 #include <algorithm>
 #include <stdexcept>
+#include <random>
 
 using namespace geode::prelude;
+
+static void playFunnySound(const char* category) {
+    static const std::array<const char*, 8> progressSounds = {
+        "boing_01.ogg",
+        "boing_02.ogg",
+        "crystal01.ogg",
+        "crystal02.ogg",
+        "click_01.ogg",
+        "gold02.ogg",
+        "gold03.ogg",
+        "magicExplosion_01.ogg"
+    };
+    static const std::array<const char*, 4> startSounds = {
+        "dBlast_01.ogg",
+        "explode_11.ogg",
+        "magicExplosion_01.ogg",
+        "gravityInvert_02.ogg"
+    };
+    static const std::array<const char*, 4> finishSounds = {
+        "achievement_01.ogg",
+        "gold02.ogg",
+        "gold03.ogg",
+        "crystal02.ogg"
+    };
+
+    static std::mt19937 rng(std::random_device{}());
+
+    const char* sound = nullptr;
+    if (category && std::string(category) == "start") {
+        std::uniform_int_distribution<size_t> pick(0, startSounds.size() - 1);
+        sound = startSounds[pick(rng)];
+    } else if (category && std::string(category) == "finish") {
+        std::uniform_int_distribution<size_t> pick(0, finishSounds.size() - 1);
+        sound = finishSounds[pick(rng)];
+    } else {
+        std::uniform_int_distribution<size_t> pick(0, progressSounds.size() - 1);
+        sound = progressSounds[pick(rng)];
+    }
+
+    if (sound) {
+        FMODAudioEngine::sharedEngine()->playEffect(sound);
+    }
+}
 
 static bool isGameplayObject(GameObject* obj) {
     if (!obj) return false;
@@ -53,6 +98,7 @@ protected:
     size_t m_cursor = 0;
     size_t m_requestedDelete = 0;
     size_t m_batchSize = DEFAULT_BATCH_SIZE;
+    int m_lastSoundPercent = 0;
 
     bool init(EditorUI* editorUI) {
         if (!Popup::init(280.f, 270.f)) {
@@ -134,6 +180,7 @@ protected:
     void onToggleDecoOnly(CCObject*) {
         if (m_isStripping) return;
         m_decoOnly = !m_decoOnly;
+        playFunnySound("progress");
     }
 
     void onStrip(CCObject*) {
@@ -184,6 +231,7 @@ protected:
 
         m_requestedDelete = totalObjects - targetCount;
         m_batchSize = batchSize;
+        m_lastSoundPercent = 0;
         m_queue.clear();
         m_queue.reserve(m_requestedDelete);
         m_cursor = 0;
@@ -227,6 +275,7 @@ protected:
         m_statusLabel->setVisible(true);
         m_statusLabel->setString(fmt::format("Stripping 0 / {}...", m_queue.size()).c_str());
 
+        playFunnySound("start");
         this->schedule(schedule_selector(StripObjectsPopup::processBatch));
     }
 
@@ -268,6 +317,15 @@ protected:
             fmt::format("Stripping {} / {} ({}%)", m_cursor, totalToRemove, percent).c_str()
         );
 
+        static constexpr int milestones[] = { 25, 50, 75, 100 };
+        for (int milestone : milestones) {
+            if (percent >= milestone && m_lastSoundPercent < milestone) {
+                m_lastSoundPercent = milestone;
+                playFunnySound("progress");
+                break;
+            }
+        }
+
         if (m_cursor >= totalToRemove) {
             this->finishStripping();
         }
@@ -275,6 +333,7 @@ protected:
 
     void finishStripping() {
         this->unschedule(schedule_selector(StripObjectsPopup::processBatch));
+        playFunnySound("finish");
 
         size_t removedCount = m_cursor;
         size_t requested = m_requestedDelete;
@@ -377,6 +436,7 @@ class $modify(StripEditorPauseLayer, EditorPauseLayer) {
     void onOpenStripper(CCObject*) {
         auto editorLayer = LevelEditorLayer::get();
         EditorUI* ui = editorLayer ? editorLayer->m_editorUI : nullptr;
+        playFunnySound("progress");
         StripObjectsPopup::create(ui)->show();
     }
 };
